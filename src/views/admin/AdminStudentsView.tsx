@@ -61,6 +61,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
   const [selectedSeksiFilter, setSelectedSeksiFilter] = useState<string>('all');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
   const [selectedAssessmentFilter, setSelectedAssessmentFilter] = useState<string>('all');
+  const [selectedYearFilter, setSelectedYearFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
@@ -131,7 +132,11 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
     reader.readAsDataURL(file);
   };
 
-  // Filter students by search, seksi, status magang, and status penilaian
+  // Filter students by search, seksi, status magang, status penilaian, dan tahun
+  const yearOptions = Array.from(
+    new Set(availableStudents.map((s) => s.tahun).filter(Boolean))
+  ).sort().reverse();
+
   const filteredStudents = availableStudents.filter((s) => {
     const matchesSearch =
       s.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -141,6 +146,8 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
       selectedSeksiFilter === 'all' || s.tempatPenugasan === selectedSeksiFilter;
     const matchesStatus =
       selectedStatusFilter === 'all' || s.status === selectedStatusFilter;
+    const matchesYear =
+      selectedYearFilter === 'all' || s.tahun === selectedYearFilter;
 
     // Check assessment status: Sudah Dinilai vs Belum Dinilai
     const ass = assessments.find((a) => a.studentId === s.id || a.nisn === s.nisn);
@@ -150,13 +157,13 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
       (selectedAssessmentFilter === 'sudah' && hasScore) ||
       (selectedAssessmentFilter === 'belum' && !hasScore);
 
-    return matchesSearch && matchesSeksi && matchesStatus && matchesAssessment;
+    return matchesSearch && matchesSeksi && matchesStatus && matchesAssessment && matchesYear;
   });
 
   const { page, setPage, pageItems } = usePagination(
     filteredStudents,
     10,
-    `${searchQuery}|${selectedSeksiFilter}|${selectedStatusFilter}|${selectedAssessmentFilter}`
+    `${searchQuery}|${selectedSeksiFilter}|${selectedStatusFilter}|${selectedAssessmentFilter}|${selectedYearFilter}`
   );
 
   // Supervisors available for the selected tempatPenugasan (from database users)
@@ -336,6 +343,22 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
               <option value="all">Semua Penilaian</option>
               <option value="sudah">Sudah Dinilai</option>
               <option value="belum">Belum Dinilai</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500">Tahun:</span>
+            <select
+              value={selectedYearFilter}
+              onChange={(e) => setSelectedYearFilter(e.target.value)}
+              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-emerald-600"
+            >
+              <option value="all">Semua Tahun</option>
+              {yearOptions.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
             </select>
           </div>
         </div>

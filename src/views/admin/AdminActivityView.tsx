@@ -47,9 +47,17 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
   const [searchStudent, setSearchStudent] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterDate, setFilterDate] = useState('');
+  const [filterYear, setFilterYear] = useState<string>('all');
   const [selectedActivity, setSelectedActivity] = useState<DailyActivity | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<'Disetujui' | 'Menunggu' | 'Perlu Revisi'>('Disetujui');
   const [catatanPembimbing, setCatatanPembimbing] = useState('');
+
+  // Tahun PKL siswa, dipakai untuk filter grup per siswa.
+  const yearOptions = Array.from(
+    new Set(availableStudents.map((s) => String(s.tahun || '')).filter(Boolean))
+  ).sort().reverse();
+  const yearByStudentId = new Map(availableStudents.map((s) => [s.id, String(s.tahun || '')]));
+  const yearByNisn = new Map(availableStudents.map((s) => [s.nisn, String(s.tahun || '')]));
 
   const displayList = filteredActivitiesByRole.filter((act) => {
     const matchesSearch =
@@ -58,13 +66,45 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
       act.uraianKegiatan.toLowerCase().includes(searchStudent.toLowerCase());
     const matchesStatus = filterStatus === 'all' || act.statusVerifikasi === filterStatus;
     const matchesDate = !filterDate || act.tanggal === filterDate;
-    return matchesSearch && matchesStatus && matchesDate;
+    const matchesYear =
+      filterYear === 'all' ||
+      yearByStudentId.get(act.studentId) === filterYear ||
+      yearByNisn.get(act.nisn) === filterYear;
+    return matchesSearch && matchesStatus && matchesDate && matchesYear;
   });
 
-  const { page, setPage, pageItems } = usePagination(
-    displayList,
+  // Kelompokkan laporan kegiatan per siswa/mahasiswa.
+  const groupedActivities: {
+    key: string;
+    studentId: string;
+    studentNama: string;
+    nisn: string;
+    seksi: string;
+    activities: DailyActivity[];
+  }[] = [];
+  const groupIndex = new Map<string, (typeof groupedActivities)[number]>();
+  displayList.forEach((act) => {
+    const key = act.studentId || act.nisn || act.studentNama;
+    let group = groupIndex.get(key);
+    if (!group) {
+      group = {
+        key,
+        studentId: act.studentId,
+        studentNama: act.studentNama,
+        nisn: act.nisn,
+        seksi: act.seksi,
+        activities: [],
+      };
+      groupIndex.set(key, group);
+      groupedActivities.push(group);
+    }
+    group.activities.push(act);
+  });
+
+  const { page, setPage, pageItems: pagedGroups } = usePagination(
+    groupedActivities,
     5,
-    `${searchStudent}|${filterStatus}|${filterDate}`
+    `${searchStudent}|${filterStatus}|${filterDate}|${filterYear}`
   );
 
   const openVerificationModal = (act: DailyActivity) => {
@@ -152,104 +192,146 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
               <option value="Perlu Revisi">Perlu Revisi</option>
             </select>
           </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500">Tahun:</span>
+            <select
+              value={filterYear}
+              onChange={(e) => setFilterYear(e.target.value)}
+              className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-medium"
+            >
+              <option value="all">Semua Tahun</option>
+              {yearOptions.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="text-slate-500 font-mono text-xs ml-auto">
-          Total Log: {displayList.length}
+          Total: {groupedActivities.length} Siswa &bull; {displayList.length} Log
         </div>
       </div>
 
-      {/* Activities List */}
+      {/* Activities Grouped per Student */}
       <div className="space-y-4">
-        {displayList.length === 0 ? (
+        {groupedActivities.length === 0 ? (
           <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">
             Tidak ada laporan kegiatan yang sesuai filter.
           </div>
         ) : (
-          pageItems.map((act) => (
+          pagedGroups.map((group) => (
             <div
-              key={act.id}
-              className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all space-y-3"
+              key={group.key}
+              className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{act.studentNama}</h4>
-                    <p className="text-[11px] text-slate-500 font-mono">
-                      NISN: {act.nisn} &bull; Unit: {act.seksi}
-                    </p>
-                  </div>
+              <div className="px-5 py-4 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-bold text-slate-900 text-sm">{group.studentNama}</h4>
+                  <p className="text-[11px] text-slate-500 font-mono">
+                    NISN: {group.nisn} &bull; Unit: {group.seksi} &bull; {group.activities.length} kegiatan
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-                      {act.tanggal}
-                    </span>
-                    <span className="text-xs text-slate-500 font-mono">
-                      {act.jamMulai} - {act.jamSelesai} WIB
-                    </span>
-                  </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                      act.statusVerifikasi === 'Disetujui'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : act.statusVerifikasi === 'Perlu Revisi'
-                        ? 'bg-rose-100 text-rose-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {act.statusVerifikasi}
-                  </span>
-
+                {onOpenPrintModal && (
                   <button
-                    onClick={() => openVerificationModal(act)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors"
+                    onClick={() =>
+                      onOpenPrintModal(
+                        'rekap_kegiatan_siswa',
+                        availableStudents.find(
+                          (s) => s.id === group.studentId || s.nisn === group.nisn
+                        )
+                      )
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    <FileCheck className="w-3.5 h-3.5" />
-                    <span>Verifikasi / Catatan</span>
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak Jurnal Siswa</span>
                   </button>
-                </div>
+                )}
               </div>
 
-              {/* Uraian Kegiatan */}
-              <div>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
-                  Uraian Kegiatan:
-                </span>
-                <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                  {act.uraianKegiatan}
-                </p>
-              </div>
+              <div className="p-4 space-y-3">
+                {group.activities.map((act) => (
+                  <div
+                    key={act.id}
+                    className="p-4 rounded-xl border border-slate-200 hover:border-emerald-300 transition-all space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
+                          {act.tanggal}
+                        </span>
+                        <span className="text-xs text-slate-500 font-mono">
+                          {act.jamMulai} - {act.jamSelesai} WIB
+                        </span>
+                      </div>
 
-              {/* Output and Kendala */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-emerald-950">
-                  <span className="font-bold block text-[11px] text-emerald-800 mb-0.5">
-                    Output Hasil Kegiatan:
-                  </span>
-                  <p>{act.outputKegiatan}</p>
-                </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                            act.statusVerifikasi === 'Disetujui'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : act.statusVerifikasi === 'Perlu Revisi'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {act.statusVerifikasi}
+                        </span>
 
-                <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100 text-amber-950">
-                  <span className="font-bold block text-[11px] text-amber-800 mb-0.5">
-                    Kendala yang Dihadapi:
-                  </span>
-                  <p>{act.kendala || 'Tidak ada kendala.'}</p>
-                </div>
-              </div>
+                        <button
+                          onClick={() => openVerificationModal(act)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors"
+                        >
+                          <FileCheck className="w-3.5 h-3.5" />
+                          <span>Verifikasi / Catatan</span>
+                        </button>
+                      </div>
+                    </div>
 
-              {/* Feedback if any */}
-              {act.catatanPembimbing && (
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-700 flex items-start gap-2">
-                  <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-slate-900">Umpan Balik Pembimbing: </span>
-                    <span className="italic">{act.catatanPembimbing}</span>
+                    {/* Uraian Kegiatan */}
+                    <div>
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
+                        Uraian Kegiatan:
+                      </span>
+                      <p className="text-xs text-slate-800 leading-relaxed font-medium">
+                        {act.uraianKegiatan}
+                      </p>
+                    </div>
+
+                    {/* Output and Kendala */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-emerald-950">
+                        <span className="font-bold block text-[11px] text-emerald-800 mb-0.5">
+                          Output Hasil Kegiatan:
+                        </span>
+                        <p>{act.outputKegiatan}</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100 text-amber-950">
+                        <span className="font-bold block text-[11px] text-amber-800 mb-0.5">
+                          Kendala yang Dihadapi:
+                        </span>
+                        <p>{act.kendala || 'Tidak ada kendala.'}</p>
+                      </div>
+                    </div>
+
+                    {/* Feedback if any */}
+                    {act.catatanPembimbing && (
+                      <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-700 flex items-start gap-2">
+                        <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold text-slate-900">Umpan Balik Pembimbing: </span>
+                          <span className="italic">{act.catatanPembimbing}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
           ))
         )}
@@ -257,10 +339,10 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
 
       <Pagination
         page={page}
-        totalItems={displayList.length}
+        totalItems={groupedActivities.length}
         pageSize={5}
         onPageChange={setPage}
-        itemLabel="kegiatan"
+        itemLabel="siswa"
       />
 
       {/* Verification Modal */}

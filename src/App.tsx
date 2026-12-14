@@ -26,6 +26,10 @@ import { getJakartaDateString } from './utils/timeUtils';
 import { api, setApiErrorHandler } from './utils/api';
 import { WaMessageModal } from './components/WaMessageModal';
 
+// Daftar tab valid per role agar tab tersimpan tidak menampilkan halaman kosong.
+const ADMIN_TABS = ['dashboard', 'admin_siswa', 'admin_absensi', 'admin_kegiatan', 'admin_penilaian', 'admin_laporan', 'admin_settings'];
+const STUDENT_TABS = ['dashboard', 'siswa_profile', 'siswa_absensi', 'siswa_kegiatan', 'siswa_laporan', 'siswa_password'];
+
 
 // Views
 import { LoginView } from './views/auth/LoginView';
@@ -169,7 +173,7 @@ export default function App() {
     api.saveSettings(runningTextConfig, autoLogoutConfig, gpsConfig).catch(() => undefined);
   }, [dbReady, runningTextConfig, autoLogoutConfig, gpsConfig]);
 
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('sim_pkl_active_tab') || 'dashboard');
   const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [idleLogoutNotice, setIdleLogoutNotice] = useState<string | null>(null);
 
@@ -208,6 +212,17 @@ export default function App() {
       localStorage.removeItem('sim_pkl_current_user');
     }
   }, [currentUser]);
+
+  // Simpan tab aktif agar refresh tetap di halaman yang sama, dengan validasi per role.
+  useEffect(() => {
+    if (!currentUser) return;
+    const allowed = currentUser.role === 'siswa' ? STUDENT_TABS : ADMIN_TABS;
+    if (!allowed.includes(activeTab)) {
+      setActiveTab('dashboard');
+      return;
+    }
+    localStorage.setItem('sim_pkl_active_tab', activeTab);
+  }, [activeTab, currentUser]);
 
   // Inactivity Auto Logout listener
   useEffect(() => {

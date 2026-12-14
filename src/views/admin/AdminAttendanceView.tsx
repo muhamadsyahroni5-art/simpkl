@@ -11,6 +11,7 @@ import {
   X
 } from 'lucide-react';
 import { AttendanceRecord, Student, AppUser, SubbagSeksiType } from '../../types';
+import { Pagination, usePagination } from '../../components/Pagination';
 
 interface AdminAttendanceViewProps {
   currentUser: AppUser;
@@ -63,6 +64,12 @@ export const AdminAttendanceView: React.FC<AdminAttendanceViewProps> = ({
     const matchesStatus = filterStatus === 'all' || att.status === filterStatus;
     return matchesSearch && matchesDate && matchesStatus;
   });
+
+  const { page, setPage, pageItems } = usePagination(
+    displayList,
+    10,
+    `${searchStudent}|${filterDate}|${filterStatus}`
+  );
 
   const handleSaveManual = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +189,7 @@ export const AdminAttendanceView: React.FC<AdminAttendanceViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                displayList.map((att) => {
+                pageItems.map((att) => {
                   const student = students.find(
                     (s) => s.id === att.studentId || s.nisn === att.nisn
                   );
@@ -242,6 +249,13 @@ export const AdminAttendanceView: React.FC<AdminAttendanceViewProps> = ({
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalItems={displayList.length}
+          pageSize={10}
+          onPageChange={setPage}
+          itemLabel="absensi"
+        />
       </div>
 
       {/* Modal Manual Attendance */}

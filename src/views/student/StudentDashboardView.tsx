@@ -337,10 +337,10 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
                 Pembimbing Kantor Kemenag Kab. Lebak
               </h3>
               <p className="text-sm font-bold text-slate-900 mt-0.5">
-                {student.pembimbingKantor || 'Dian Permana, S.Kom.'}
+                {student.pembimbingKantor || '-'}
               </p>
               <p className="text-xs text-slate-500 font-mono">
-                NIP. {student.nipPembimbing || '199104192019031006'}
+                NIP. {student.nipPembimbing || '-'}
               </p>
             </div>
           </div>

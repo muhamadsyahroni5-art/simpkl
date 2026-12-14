@@ -111,11 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </button>
                 </form>
 
-                <div class="pt-3 border-t border-slate-100 text-center text-[10px] text-slate-400 leading-relaxed">
-                    Akun Demo Default:<br>
-                    Admin: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">admin / admin123</code><br>
-                    Siswa: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">0067481920 / siswa123</code>
-                </div>
+
             </div>
         </div>
     </div>

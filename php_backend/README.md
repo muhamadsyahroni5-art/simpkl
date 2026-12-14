@@ -39,17 +39,20 @@
 
 ### AKUN LOGIN DEFAULT
 
+> Di server ini data awal disalin dari aplikasi React, jadi gunakan akun berikut
+> (password default: `password123`). Jika password sudah diubah lewat aplikasi, pakai password baru.
+
 1. **Admin / Pembimbing (Pegawai Kemenag):**
    - Username: `admin`
-   - Password: `admin123`
+   - Password: `password123`
 
 2. **Super Admin:**
    - Username: `superadmin`
-   - Password: `admin123`
+   - Password: `password123`
 
-3. **Siswa Magang (Login Menggunakan NISN):**
-   - Username: `0067481920` (Muhammad Rizky Ramadhan)
-   - Password: `siswa123`
+3. **Siswa Magang:**
+   - Username: `rizky`
+   - Password: `password123`
 
 ---
 

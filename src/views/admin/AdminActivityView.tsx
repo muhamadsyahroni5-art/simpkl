@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DailyActivity, Student, AppUser } from '../../types';
 import { DocumentType } from '../../components/PrintOfficialModal';
+import { Pagination, usePagination } from '../../components/Pagination';
 
 interface AdminActivityViewProps {
   currentUser: AppUser;
@@ -59,6 +60,12 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
     const matchesDate = !filterDate || act.tanggal === filterDate;
     return matchesSearch && matchesStatus && matchesDate;
   });
+
+  const { page, setPage, pageItems } = usePagination(
+    displayList,
+    5,
+    `${searchStudent}|${filterStatus}|${filterDate}`
+  );
 
   const openVerificationModal = (act: DailyActivity) => {
     setSelectedActivity(act);
@@ -159,7 +166,7 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
             Tidak ada laporan kegiatan yang sesuai filter.
           </div>
         ) : (
-          displayList.map((act) => (
+          pageItems.map((act) => (
             <div
               key={act.id}
               className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all space-y-3"
@@ -247,6 +254,14 @@ export const AdminActivityView: React.FC<AdminActivityViewProps> = ({
           ))
         )}
       </div>
+
+      <Pagination
+        page={page}
+        totalItems={displayList.length}
+        pageSize={5}
+        onPageChange={setPage}
+        itemLabel="kegiatan"
+      />
 
       {/* Verification Modal */}
       {selectedActivity && (

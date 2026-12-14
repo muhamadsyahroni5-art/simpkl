@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Student, Assessment, AppUser } from '../../types';
 import { DocumentType } from '../../components/PrintOfficialModal';
+import { Pagination, usePagination } from '../../components/Pagination';
 
 interface AdminAssessmentViewProps {
   currentUser: AppUser;
@@ -200,6 +201,12 @@ export const AdminAssessmentView: React.FC<AdminAssessmentViewProps> = ({
 
     return matchesSearch && matchesGrade;
   });
+
+  const { page, setPage, pageItems, startIndex } = usePagination(
+    filteredRekapStudents,
+    10,
+    `${searchQuery}|${gradeFilter}`
+  );
 
   // Statistik Data Penilaian
   const totalAvailable = availableStudents.length;
@@ -646,7 +653,7 @@ export const AdminAssessmentView: React.FC<AdminAssessmentViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredRekapStudents.map((student, idx) => {
+                pageItems.map((student, idx) => {
                   const ass = assessments.find(
                     (a) => a.studentId === student.id || a.nisn === student.nisn
                   );
@@ -660,7 +667,7 @@ export const AdminAssessmentView: React.FC<AdminAssessmentViewProps> = ({
                       }`}
                     >
                       <td className="p-3 text-center font-mono font-bold text-slate-500">
-                        {idx + 1}
+                        {startIndex + idx + 1}
                       </td>
 
                       <td className="p-3">
@@ -787,6 +794,13 @@ export const AdminAssessmentView: React.FC<AdminAssessmentViewProps> = ({
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalItems={filteredRekapStudents.length}
+          pageSize={10}
+          onPageChange={setPage}
+          itemLabel="siswa"
+        />
       </div>
     </div>
   );

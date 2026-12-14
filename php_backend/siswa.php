@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $alamat = trim($_POST['alamat']);
         $tempat_penugasan = $is_restricted ? $user_seksi : $_POST['tempat_penugasan'];
         $pembimbing_kantor = trim($_POST['pembimbing_kantor']);
-        $nip_pembimbing = trim($_POST['nip_pembimbing'] ?? '197405122003121002');
+        $nip_pembimbing = trim($_POST['nip_pembimbing'] ?? '');
 
         if ($id > 0) {
             // Edit Student
@@ -80,6 +80,12 @@ $sql .= " ORDER BY id DESC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $students = $stmt->fetchAll();
+
+// Default pembimbing kantor diambil dari user database pada seksi pertama.
+$default_pembimbing = $pdo->query("SELECT nama, nip FROM users WHERE seksi = " . $pdo->quote($SUBBAG_SEKSI_OPTIONS[0]) . " ORDER BY id LIMIT 1")->fetch();
+if (!$default_pembimbing) {
+    $default_pembimbing = ['nama' => $_SESSION['nama'] ?? '', 'nip' => $_SESSION['nip'] ?? ''];
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -274,11 +280,11 @@ $students = $stmt->fetchAll();
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Pembimbing Kantor Kemenag *</label>
-                        <input type="text" name="pembimbing_kantor" id="s_pembimbing_kantor" value="Dian Permana, S.Kom." required class="w-full px-3 py-2 border rounded-xl">
+                        <input type="text" name="pembimbing_kantor" id="s_pembimbing_kantor" value="<?= htmlspecialchars($default_pembimbing['nama']) ?>" required class="w-full px-3 py-2 border rounded-xl">
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">NIP Pembimbing Kantor *</label>
-                        <input type="text" name="nip_pembimbing" id="s_nip_pembimbing" value="199104192019031006" required class="w-full px-3 py-2 border rounded-xl font-mono">
+                        <input type="text" name="nip_pembimbing" id="s_nip_pembimbing" value="<?= htmlspecialchars($default_pembimbing['nip']) ?>" required class="w-full px-3 py-2 border rounded-xl font-mono">
                     </div>
                 </div>
 
@@ -321,8 +327,8 @@ $students = $stmt->fetchAll();
             document.getElementById('s_no_hp').value = "";
             document.getElementById('s_pembimbing_sekolah').value = "";
             document.getElementById('s_no_hp_pembimbing').value = "";
-            document.getElementById('s_pembimbing_kantor').value = "Dian Permana, S.Kom.";
-            document.getElementById('s_nip_pembimbing').value = "199104192019031006";
+            document.getElementById('s_pembimbing_kantor').value = <?= json_encode($default_pembimbing['nama']) ?>;
+            document.getElementById('s_nip_pembimbing').value = <?= json_encode($default_pembimbing['nip']) ?>;
             document.getElementById('s_alamat').value = "";
             document.getElementById('s_photo_preview').src = "assets/img/default-avatar.png";
             document.getElementById('s_photo').value = "assets/img/default-avatar.png";

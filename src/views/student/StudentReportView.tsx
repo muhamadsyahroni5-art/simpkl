@@ -579,7 +579,7 @@ export const StudentReportView: React.FC<StudentReportViewProps> = ({
               <div className="pt-2 border-t border-slate-200 space-y-1 text-slate-600">
                 <p>
                   <span className="font-semibold text-slate-700">Pembimbing Kantor:</span>{' '}
-                  {student.pembimbingKantor || 'Dian Permana, S.Kom.'}
+                  {student.pembimbingKantor || '-'}
                 </p>
                 <p>
                   <span className="font-semibold text-slate-700">No. WA / HP:</span>{' '}

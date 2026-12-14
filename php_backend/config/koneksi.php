@@ -6,8 +6,8 @@
  */
 
 $host = 'localhost';
-$user = 'root';
-$pass = ''; // Default XAMPP / Laragon kosong
+$user = 'sim_pkl_user';
+$pass = 'Prakom123*';
 $db   = 'sim_pkl_kemenag';
 
 // Set Timezone Server Indonesia Barat (GMT+7)
@@ -24,8 +24,8 @@ try {
     $pdo->exec("CREATE TABLE IF NOT EXISTS `gps_config` (
       `id` INT PRIMARY KEY DEFAULT 1,
       `is_enabled` TINYINT(1) NOT NULL DEFAULT 1,
-      `latitude` DECIMAL(10,6) NOT NULL DEFAULT -6.367910,
-      `longitude` DECIMAL(10,6) NOT NULL DEFAULT 106.268530,
+      `latitude` DECIMAL(10,6) NOT NULL DEFAULT -6.359347,
+      `longitude` DECIMAL(10,6) NOT NULL DEFAULT 106.254574,
       `radius_meters` INT NOT NULL DEFAULT 100,
       `office_name` VARCHAR(255) NOT NULL DEFAULT 'Kantor Kementerian Agama Kabupaten Lebak',
       `office_address` VARCHAR(500) NOT NULL DEFAULT 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314',
@@ -33,7 +33,7 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     $pdo->exec("INSERT INTO `gps_config` (`id`, `is_enabled`, `latitude`, `longitude`, `radius_meters`, `office_name`, `office_address`)
-                VALUES (1, 1, -6.367910, 106.268530, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314')
+                VALUES (1, 1, -6.359347, 106.254574, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314')
                 ON DUPLICATE KEY UPDATE `id`=`id`");
 } catch (PDOException $e) {
     die("Koneksi Database Gagal: " . $e->getMessage() . "<br>Pastikan MySQL di Laragon / XAMPP sudah berjalan dan database 'sim_pkl_kemenag' sudah di-import.");

@@ -24,7 +24,6 @@ interface SidebarProps {
   onLogout: () => void;
   isOpenMobile: boolean;
   setIsOpenMobile: (open: boolean) => void;
-  onOpenPhpExport: () => void;
   isCompletedStudent?: boolean;
 }
 
@@ -35,7 +34,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   isOpenMobile,
   setIsOpenMobile,
-  onOpenPhpExport,
   isCompletedStudent = false,
 }) => {
   const isStudent = currentUser.role === 'siswa';
@@ -207,28 +205,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             );
           })}
-
-          {/* PHP Source Code Download button for Laragon & XAMPP */}
-          <div className="pt-4 mt-3 border-t border-white/10">
-            <p className="px-3 py-1 text-[10px] font-semibold text-amber-400 uppercase tracking-wider flex items-center gap-1">
-              <span>Paket XAMPP / Laragon</span>
-            </p>
-            <button
-              onClick={() => {
-                onOpenPhpExport();
-                setIsOpenMobile(false);
-              }}
-              className="w-full mt-1.5 flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition-colors"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <FolderDown className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="truncate">File PHP & MySQL</span>
-              </div>
-              <span className="text-[10px] bg-amber-500/30 text-amber-200 px-1.5 py-0.5 rounded font-mono">
-                ZIP
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* Footer Actions / Logout */}

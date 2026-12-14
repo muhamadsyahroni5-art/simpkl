@@ -115,8 +115,8 @@ CREATE TABLE IF NOT EXISTS `settings` (
   `running_text` TEXT NOT NULL,
   `auto_logout_minutes` INT NOT NULL DEFAULT 15,
   `gps_enabled` TINYINT(1) NOT NULL DEFAULT 1,
-  `gps_lat` DECIMAL(10,8) NOT NULL DEFAULT -6.36791,
-  `gps_lng` DECIMAL(11,8) NOT NULL DEFAULT 106.26853,
+  `gps_lat` DECIMAL(10,8) NOT NULL DEFAULT -6.359347,
+  `gps_lng` DECIMAL(11,8) NOT NULL DEFAULT 106.254574,
   `gps_radius` INT NOT NULL DEFAULT 100,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -126,8 +126,8 @@ CREATE TABLE IF NOT EXISTS `settings` (
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `settings_gps_location` (
   `id` INT PRIMARY KEY DEFAULT 1,
-  `latitude` DECIMAL(10,8) NOT NULL DEFAULT -6.36791,
-  `longitude` DECIMAL(11,8) NOT NULL DEFAULT 106.26853,
+  `latitude` DECIMAL(10,8) NOT NULL DEFAULT -6.359347,
+  `longitude` DECIMAL(11,8) NOT NULL DEFAULT 106.254574,
   `radius_meters` INT NOT NULL DEFAULT 100,
   `office_name` VARCHAR(150) NOT NULL DEFAULT 'Kantor Kementerian Agama Kabupaten Lebak',
   `office_address` TEXT DEFAULT NULL,
@@ -138,11 +138,11 @@ CREATE TABLE IF NOT EXISTS `settings_gps_location` (
 -- SEED DATA
 -- --------------------------------------------------------
 INSERT INTO `settings` (`id`, `running_text`, `auto_logout_minutes`, `gps_enabled`, `gps_lat`, `gps_lng`, `gps_radius`)
-VALUES (1, 'Selamat Datang di SIMAGANG KEMENAG LEBAK (Sistem Informasi Anak Magang) Kantor Kementerian Agama Kabupaten Lebak • Ikhlas Beramal • Melayani dengan Sepenuh Hati • Jl. Siliwangi No. 2 Rangkasbitung', 15, 1, -6.36791, 106.26853, 100)
+VALUES (1, 'Selamat Datang di SIMAGANG KEMENAG LEBAK (Sistem Informasi Anak Magang) Kantor Kementerian Agama Kabupaten Lebak • Ikhlas Beramal • Melayani dengan Sepenuh Hati • Jl. Siliwangi No. 2 Rangkasbitung', 15, 1, -6.359347, 106.254574, 100)
 ON DUPLICATE KEY UPDATE `id`=`id`;
 
 INSERT INTO `settings_gps_location` (`id`, `latitude`, `longitude`, `radius_meters`, `office_name`, `office_address`, `is_enabled`)
-VALUES (1, -6.36791, 106.26853, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314', 1)
+VALUES (1, -6.359347, 106.254574, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314', 1)
 ON DUPLICATE KEY UPDATE `id`=`id`;
 
 -- Default Users (Password default: 'admin123' di-hash MD5)

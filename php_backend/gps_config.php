@@ -32,8 +32,8 @@ $gps = $pdo->query("SELECT * FROM gps_config WHERE id = 1")->fetch();
 if (!$gps) {
     $gps = [
         'is_enabled' => 1,
-        'latitude' => -6.367910,
-        'longitude' => 106.268530,
+        'latitude' => -6.359347,
+        'longitude' => 106.254574,
         'radius_meters' => 100,
         'office_name' => 'Kantor Kementerian Agama Kabupaten Lebak',
         'office_address' => 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314'
@@ -96,12 +96,12 @@ if (!$gps) {
                 </div>
 
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Latitude / Lintang (-6.36791) *</label>
+                    <label class="block font-bold text-slate-700 mb-1">Latitude / Lintang (-6.359347) *</label>
                     <input type="number" step="0.00001" name="latitude" value="<?= $gps['latitude'] ?>" required class="w-full px-3 py-2 border rounded-xl font-mono font-bold">
                 </div>
 
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Longitude / Bujur (106.26853) *</label>
+                    <label class="block font-bold text-slate-700 mb-1">Longitude / Bujur (106.254574) *</label>
                     <input type="number" step="0.00001" name="longitude" value="<?= $gps['longitude'] ?>" required class="w-full px-3 py-2 border rounded-xl font-mono font-bold">
                 </div>
 

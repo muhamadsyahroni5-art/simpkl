@@ -20,6 +20,18 @@ if (!$student) {
     exit;
 }
 
+// Penandatangan resmi diambil dari akun user di database, bukan nama hardcode.
+$kepala_tu = $pdo->query("SELECT nama, nip FROM users WHERE jabatan LIKE '%Kepala Subbag Tata Usaha%' OR jabatan LIKE '%Kepala Sub Bagian Tata Usaha%' ORDER BY id LIMIT 1")->fetch() ?: null;
+if (!$kepala_tu) {
+    $kepala_tu = $pdo->query("SELECT nama, nip FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetch() ?: null;
+}
+$kepala_tu = $kepala_tu ?: ['nama' => '-', 'nip' => '-'];
+$kepala_kantor = $pdo->query("SELECT nama, nip FROM users WHERE jabatan LIKE '%Kepala Kantor%' ORDER BY id LIMIT 1")->fetch() ?: null;
+if (!$kepala_kantor) {
+    $kepala_kantor = $pdo->query("SELECT nama, nip FROM users WHERE role = 'super_admin' ORDER BY id LIMIT 1")->fetch() ?: null;
+}
+$kepala_kantor = $kepala_kantor ?: ['nama' => '-', 'nip' => '-'];
+
 $stmtAss = $pdo->prepare("SELECT * FROM assessments WHERE student_id = ?");
 $stmtAss->execute([$id]);
 $ass = $stmtAss->fetch();
@@ -159,6 +171,7 @@ if ($is_sertifikat && !in_array($_SESSION['role'] ?? '', ['super_admin', 'admin'
         body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fff; color: #000; }
         @media print {
             .no-print { display: none !important; }
+            body { padding: 0 !important; margin: 0 !important; }
             @page { size: A4 portrait !important; margin: 0.8cm !important; }
             .page-break { page-break-before: always; break-before: page; }
         }
@@ -273,8 +286,8 @@ if ($is_sertifikat && !in_array($_SESSION['role'] ?? '', ['super_admin', 'admin'
                     <p>Rangkasbitung, <?= $today_str ?></p>
                     <p class="font-bold">Kepala Kantor,</p>
                     <div class="h-16 flex items-center justify-center"></div>
-                    <p class="font-bold underline uppercase text-slate-900 text-[11pt]">H. BADRUSSALAM, S.AG., M.SI.</p>
-                    <p class="font-mono text-[10px]">NIP. 197508142000031002</p>
+                    <p class="font-bold underline uppercase text-slate-900 text-[11pt]"><?= htmlspecialchars($kepala_kantor['nama'] ?? '-') ?></p>
+                    <p class="font-mono text-[10px]">NIP. <?= htmlspecialchars($kepala_kantor['nip'] ?? '-') ?></p>
                 </div>
             </div>
         </div>
@@ -351,8 +364,8 @@ if ($is_sertifikat && !in_array($_SESSION['role'] ?? '', ['super_admin', 'admin'
                     <p class="font-bold">Pembimbing Kantor</p>
                     <p class="font-bold">Kementerian Agama Kabupaten Lebak</p>
                     <div class="h-20"></div>
-                    <p class="font-bold underline uppercase"><?= htmlspecialchars($student['pembimbing_kantor'] ?: 'DEDEN FIRDAUS, S.AG') ?></p>
-                    <p class="font-mono text-[10px]">NIP. <?= htmlspecialchars($student['nip_pembimbing'] ?: '197811202005011004') ?></p>
+                    <p class="font-bold underline uppercase"><?= htmlspecialchars($student['pembimbing_kantor']) ?></p>
+                    <p class="font-mono text-[10px]">NIP. <?= htmlspecialchars($student['nip_pembimbing']) ?></p>
                 </div>
             </div>
         </div>
@@ -398,11 +411,11 @@ if ($is_sertifikat && !in_array($_SESSION['role'] ?? '', ['super_admin', 'admin'
         <div class="grid grid-cols-2 gap-8 text-xs pt-8">
             <div class="text-center space-y-16">
                 <p>Mengetahui,<br><strong>Kasubbag Tata Usaha</strong></p>
-                <p class="font-bold underline">H. Sudirman, S.Ag., M.Si<br><span class="font-normal no-underline font-mono text-[10px]">NIP. 197405122003121002</span></p>
+                <p class="font-bold underline"><?= htmlspecialchars($kepala_tu['nama'] ?? '-') ?><br><span class="font-normal no-underline font-mono text-[10px]">NIP. <?= htmlspecialchars($kepala_tu['nip'] ?? '-') ?></span></p>
             </div>
             <div class="text-center space-y-16">
                 <p>Rangkasbitung, <?= date('d F Y') ?><br><strong>Pembimbing Kantor Kemenag Lebak</strong></p>
-                <p class="font-bold underline"><?= htmlspecialchars($student['pembimbing_kantor'] ?: 'DEDEN FIRDAUS, S.AG') ?></p>
+                <p class="font-bold underline"><?= htmlspecialchars($student['pembimbing_kantor']) ?></p>
             </div>
         </div>
     <?php else: ?>
@@ -440,7 +453,7 @@ if ($is_sertifikat && !in_array($_SESSION['role'] ?? '', ['super_admin', 'admin'
         <div class="grid grid-cols-2 gap-8 text-xs pt-8">
             <div class="text-center space-y-16">
                 <p>Mengetahui,<br><strong>Pembimbing Kantor Kemenag Lebak</strong></p>
-                <p class="font-bold underline"><?= htmlspecialchars($student['pembimbing_kantor'] ?: 'DEDEN FIRDAUS, S.AG') ?></p>
+                <p class="font-bold underline"><?= htmlspecialchars($student['pembimbing_kantor']) ?></p>
             </div>
             <div class="text-center space-y-16">
                 <p>Rangkasbitung, <?= date('d F Y') ?><br><strong>Siswa Magang / PKL</strong></p>

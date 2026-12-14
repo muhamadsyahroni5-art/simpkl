@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   AppUser,
   Student,
@@ -11,11 +11,6 @@ import {
   UserRole
 } from './types';
 import {
-  INITIAL_USERS,
-  INITIAL_STUDENTS,
-  INITIAL_ATTENDANCE,
-  INITIAL_ACTIVITIES,
-  INITIAL_ASSESSMENTS,
   INITIAL_RUNNING_TEXT,
   INITIAL_AUTO_LOGOUT,
   INITIAL_GPS_CONFIG,
@@ -28,8 +23,9 @@ import { RunningTextBar } from './components/RunningTextBar';
 import { Footer } from './components/Footer';
 import { PrintOfficialModal, DocumentType } from './components/PrintOfficialModal';
 import { getJakartaDateString } from './utils/timeUtils';
+import { api, setApiErrorHandler } from './utils/api';
 import { WaMessageModal } from './components/WaMessageModal';
-import { PhpExportModal } from './components/PhpExportModal';
+
 
 // Views
 import { LoginView } from './views/auth/LoginView';
@@ -48,54 +44,56 @@ import { AdminAssessmentView } from './views/admin/AdminAssessmentView';
 import { AdminReportsView } from './views/admin/AdminReportsView';
 import { AdminSettingsView } from './views/admin/AdminSettingsView';
 
-export default function App() {
-  // Persistent or initial state
-  const [users, setUsers] = useState<AppUser[]>(() => {
-    const saved = localStorage.getItem('sim_pkl_users');
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
+function normalizeStudents(list: Student[]): Student[] {
+  const today = new Date().toISOString().split('T')[0];
+  return list.map((s) => {
+    if (s.status === 'Aktif' && s.tanggalSelesai && today >= s.tanggalSelesai) {
+      return { ...s, status: 'Selesai' as const };
+    }
+    return s;
   });
+}
 
-  const [students, setStudents] = useState<Student[]>(() => {
-    const saved = localStorage.getItem('sim_pkl_students');
-    const rawList: Student[] = saved ? JSON.parse(saved) : INITIAL_STUDENTS;
-    const today = new Date().toISOString().split('T')[0];
-    return rawList.map((s) => {
-      if (s.status === 'Aktif' && s.tanggalSelesai && today >= s.tanggalSelesai) {
-        return { ...s, status: 'Selesai' as const };
-      }
-      return s;
+function useCollectionSync<T extends { id: string }>(
+  entity: string,
+  data: T[],
+  ready: boolean
+) {
+  const previous = useRef<Map<string, T> | null>(null);
+
+  useEffect(() => {
+    if (!ready) {
+      previous.current = null;
+      return;
+    }
+    const current = new Map(data.map((item) => [item.id, item]));
+    if (previous.current === null) {
+      previous.current = current;
+      return;
+    }
+    const upserts = data.filter((item) => {
+      const old = previous.current!.get(item.id);
+      return !old || JSON.stringify(old) !== JSON.stringify(item);
     });
-  });
+    const deletes = [...previous.current.keys()].filter((id) => !current.has(id));
+    previous.current = current;
+    if (upserts.length || deletes.length) {
+      api.sync(entity, upserts, deletes).catch(() => undefined);
+    }
+  }, [entity, data, ready]);
+}
 
-  const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>(() => {
-    const saved = localStorage.getItem('sim_pkl_attendance');
-    return saved ? JSON.parse(saved) : INITIAL_ATTENDANCE;
-  });
+export default function App() {
+  // Data utama hanya bersumber dari database. localStorage hanya untuk sesi login.
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([]);
+  const [activityList, setActivityList] = useState<DailyActivity[]>([]);
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
 
-  const [activityList, setActivityList] = useState<DailyActivity[]>(() => {
-    const saved = localStorage.getItem('sim_pkl_activities');
-    return saved ? JSON.parse(saved) : INITIAL_ACTIVITIES;
-  });
-
-  const [assessments, setAssessments] = useState<Assessment[]>(() => {
-    const saved = localStorage.getItem('sim_pkl_assessments');
-    return saved ? JSON.parse(saved) : INITIAL_ASSESSMENTS;
-  });
-
-  const [runningTextConfig, setRunningTextConfig] = useState<RunningTextConfig>(() => {
-    const saved = localStorage.getItem('sim_pkl_running_text');
-    return saved ? JSON.parse(saved) : INITIAL_RUNNING_TEXT;
-  });
-
-  const [autoLogoutConfig, setAutoLogoutConfig] = useState<AutoLogoutConfig>(() => {
-    const saved = localStorage.getItem('simagang_auto_logout');
-    return saved ? JSON.parse(saved) : INITIAL_AUTO_LOGOUT;
-  });
-
-  const [gpsConfig, setGpsConfig] = useState<GpsLocationConfig>(() => {
-    const saved = localStorage.getItem('sim_pkl_gps_config');
-    return saved ? JSON.parse(saved) : INITIAL_GPS_CONFIG;
-  });
+  const [runningTextConfig, setRunningTextConfig] = useState<RunningTextConfig>(INITIAL_RUNNING_TEXT);
+  const [autoLogoutConfig, setAutoLogoutConfig] = useState<AutoLogoutConfig>(INITIAL_AUTO_LOGOUT);
+  const [gpsConfig, setGpsConfig] = useState<GpsLocationConfig>(INITIAL_GPS_CONFIG);
 
   // Current logged in user (Default to null so LoginView is displayed when not logged in)
   const [currentUser, setCurrentUser] = useState<
@@ -112,12 +110,71 @@ export default function App() {
     return null; // Login screen presented by default
   });
 
+  const [dbReady, setDbReady] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  const refreshFromDb = async () => {
+    try {
+      const data = await api.load();
+      setUsers(data.users);
+      setStudents(normalizeStudents(data.students));
+      setAttendanceList(data.attendance);
+      setActivityList(data.activities);
+      setAssessments(data.assessments);
+      setRunningTextConfig(data.runningText);
+      setAutoLogoutConfig(data.autoLogout);
+      setGpsConfig(data.gpsConfig);
+      setDbError(null);
+      setDbReady(true);
+    } catch (err) {
+      setDbReady(false);
+      setDbError(err instanceof Error ? err.message : String(err));
+      if (err instanceof Error && err.message.toLowerCase().includes('login')) {
+        localStorage.removeItem('sim_pkl_current_user');
+        setCurrentUser(null);
+      }
+    }
+  };
+
+  // Muat seluruh data dari database saat sesi login masih aktif.
+  useEffect(() => {
+    ['sim_pkl_users', 'sim_pkl_students', 'sim_pkl_attendance', 'sim_pkl_activities',
+      'sim_pkl_assessments', 'sim_pkl_running_text', 'simagang_auto_logout', 'sim_pkl_gps_config']
+      .forEach((key) => localStorage.removeItem(key));
+    setApiErrorHandler((message) => setDbError(message));
+    if (currentUser) void refreshFromDb();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sinkronkan perubahan data ke MySQL (hanya record yang berubah).
+  useCollectionSync('students', students, dbReady);
+  useCollectionSync('attendance', attendanceList, dbReady);
+  useCollectionSync('activities', activityList, dbReady);
+  useCollectionSync('assessments', assessments, dbReady);
+  useCollectionSync('users', users, dbReady);
+
+  const settingsSnapshot = useRef<string | null>(null);
+  useEffect(() => {
+    if (!dbReady) {
+      settingsSnapshot.current = null;
+      return;
+    }
+    const snapshot = JSON.stringify({ runningTextConfig, autoLogoutConfig, gpsConfig });
+    if (settingsSnapshot.current === null) {
+      settingsSnapshot.current = snapshot;
+      return;
+    }
+    if (settingsSnapshot.current === snapshot) return;
+    settingsSnapshot.current = snapshot;
+    api.saveSettings(runningTextConfig, autoLogoutConfig, gpsConfig).catch(() => undefined);
+  }, [dbReady, runningTextConfig, autoLogoutConfig, gpsConfig]);
+
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [idleLogoutNotice, setIdleLogoutNotice] = useState<string | null>(null);
 
   // Modals state
-  const [isPhpModalOpen, setIsPhpModalOpen] = useState(false);
+
   const [printModalState, setPrintModalState] = useState<{
     isOpen: boolean;
     type: DocumentType;
@@ -143,39 +200,7 @@ export default function App() {
     student: null,
   });
 
-  // Save changes to localStorage
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_users', JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_students', JSON.stringify(students));
-  }, [students]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_attendance', JSON.stringify(attendanceList));
-  }, [attendanceList]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_activities', JSON.stringify(activityList));
-  }, [activityList]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_assessments', JSON.stringify(assessments));
-  }, [assessments]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_running_text', JSON.stringify(runningTextConfig));
-  }, [runningTextConfig]);
-
-  useEffect(() => {
-    localStorage.setItem('simagang_auto_logout', JSON.stringify(autoLogoutConfig));
-  }, [autoLogoutConfig]);
-
-  useEffect(() => {
-    localStorage.setItem('sim_pkl_gps_config', JSON.stringify(gpsConfig));
-  }, [gpsConfig]);
-
+  // Hanya sesi login yang disimpan di browser; data lain selalu dari database.
   useEffect(() => {
     if (currentUser) {
       localStorage.setItem('sim_pkl_current_user', JSON.stringify(currentUser));
@@ -219,30 +244,17 @@ export default function App() {
     setCurrentUser(user);
     setActiveTab('dashboard');
     setIdleLogoutNotice(null);
+    void refreshFromDb();
   };
 
   const handleLogout = () => {
+    void api.logout().catch(() => undefined);
+    setDbReady(false);
+    setDbError(null);
     localStorage.removeItem('sim_pkl_current_user');
     setCurrentUser(null);
     setActiveTab('dashboard');
     setIdleLogoutNotice(null);
-  };
-
-  // Instant user switcher for testing
-  const handleSwitchUser = (userId: string) => {
-    const userFound = users.find((u) => u.id === userId);
-    if (userFound) {
-      setCurrentUser(userFound);
-      setActiveTab('dashboard');
-      setIdleLogoutNotice(null);
-      return;
-    }
-    const studentFound = students.find((s) => s.id === userId);
-    if (studentFound) {
-      setCurrentUser({ ...studentFound, role: 'siswa' });
-      setActiveTab('dashboard');
-      setIdleLogoutNotice(null);
-    }
   };
 
   // Student CRUD
@@ -302,6 +314,7 @@ export default function App() {
     setStudents(students.filter((s) => s.id !== id));
     setAssessments((prev) => prev.filter((a) => a.studentId !== id));
     setAttendanceList((prev) => prev.filter((a) => a.studentId !== id));
+    setActivityList((prev) => prev.filter((a) => a.studentId !== id));
   };
 
   // Attendance CRUD
@@ -460,21 +473,24 @@ export default function App() {
     }
   }, [currentUser, isStudentCompletedOrAssessed, activeTab]);
 
+  const dbErrorBanner = dbError ? (
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] max-w-md w-[calc(100%-1.5rem)] bg-rose-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-start gap-2 no-print">
+      <span className="flex-1">{dbError}</span>
+      <button onClick={() => setDbError(null)} className="text-white/80 hover:text-white">
+        &times;
+      </button>
+    </div>
+  ) : null;
+
   // If not logged in, render modern Login View
   if (!currentUser) {
     return (
       <>
+        {dbErrorBanner}
         <LoginView
-          allUsers={users}
-          allStudents={students}
           onLoginSuccess={handleLoginSuccess}
-          onOpenPhpExport={() => setIsPhpModalOpen(true)}
           idleLogoutNotice={idleLogoutNotice}
           onClearIdleNotice={() => setIdleLogoutNotice(null)}
-        />
-        <PhpExportModal
-          isOpen={isPhpModalOpen}
-          onClose={() => setIsPhpModalOpen(false)}
         />
       </>
     );
@@ -482,11 +498,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-800">
+      {dbErrorBanner}
       {/* Running Text Marquee at the very top */}
       <RunningTextBar config={runningTextConfig} />
 
       {/* Main Workspace Layout with Sidebar on the Left */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 no-print">
         {/* Sidebar Nav (Left) */}
         <Sidebar
           currentUser={currentUser}
@@ -495,7 +512,6 @@ export default function App() {
           onLogout={handleLogout}
           isOpenMobile={isOpenMobile}
           setIsOpenMobile={setIsOpenMobile}
-          onOpenPhpExport={() => setIsPhpModalOpen(true)}
           isCompletedStudent={isStudentCompletedOrAssessed}
         />
 
@@ -503,11 +519,7 @@ export default function App() {
         <div className="flex-1 flex flex-col min-w-0 lg:pl-72 transition-all">
           {/* Top Navbar */}
           <Navbar
-            currentUser={currentUser}
             onToggleMobileSidebar={() => setIsOpenMobile(true)}
-            onSwitchUser={handleSwitchUser}
-            allUsers={users}
-            allStudents={students}
             onLogout={handleLogout}
             activeTitle={getPageTitle()}
           />
@@ -722,6 +734,8 @@ export default function App() {
         documentType={printModalState.type}
         selectedStudent={printModalState.student}
         rekapFilter={printModalState.rekapFilter}
+        allUsers={users}
+        currentUser={currentUser && currentUser.role !== 'siswa' ? (currentUser as AppUser) : undefined}
         allStudents={students}
         allAttendance={attendanceList}
         allAssessments={assessments}
@@ -738,11 +752,6 @@ export default function App() {
         student={waModalState.student}
       />
 
-      {/* PHP & MySQL Source Code Package Modal for Laragon & XAMPP */}
-      <PhpExportModal
-        isOpen={isPhpModalOpen}
-        onClose={() => setIsPhpModalOpen(false)}
-      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Printer, X, Filter, UserCheck, Calendar, AlertTriangle, Users } from 'lucide-react';
 import { OfficialKopSurat } from './OfficialKopSurat';
-import { Student, AttendanceRecord, Assessment, DailyActivity } from '../types';
+import { Student, AttendanceRecord, Assessment, DailyActivity, AppUser } from '../types';
 
 export type DocumentType =
   | 'rekap_kehadiran_siswa'
@@ -139,6 +139,8 @@ interface PrintOfficialModalProps {
   allAttendance: AttendanceRecord[];
   allAssessments: Assessment[];
   allActivities?: DailyActivity[];
+  allUsers?: AppUser[];
+  currentUser?: AppUser;
   isStudent?: boolean;
   userRole?: string;
 }
@@ -153,6 +155,8 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
   allAttendance,
   allAssessments,
   allActivities = [],
+  allUsers = [],
+  currentUser,
   isStudent = false,
   userRole,
 }) => {
@@ -184,6 +188,15 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
     month: 'long',
     year: 'numeric',
   }).format(currentDateObj);
+
+  // Penandatangan resmi selalu diambil dari akun user di database.
+  const headOfTu =
+    allUsers.find((u) => /kepala\s+sub\s*bag(ian)?\s+tata\s+usaha/i.test(u.jabatan)) ||
+    allUsers.find((u) => u.role === 'admin');
+  const headOfOffice =
+    allUsers.find((u) => /kepala\s+kantor/i.test(u.jabatan)) ||
+    allUsers.find((u) => u.role === 'super_admin');
+  const reportSigner = currentUser || headOfTu || headOfOffice;
 
   // Filter state for attendance and activity reports (defaults to 'semua' so all entered logs show up immediately)
   const [filterMode, setFilterMode] = useState<'semua' | 'bulan' | 'rentang'>('semua');
@@ -415,8 +428,8 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
   const computedPredikat = getPredikatFromScore(avgScore);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-xs overflow-y-auto print:static print:block print:p-0 print:bg-white print:overflow-visible">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-200 print:max-w-none print:max-h-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
         {/* Top Controls Toolbar (Hidden when printing) */}
         <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between gap-3 border-b border-slate-800 no-print shrink-0">
           <div className="flex items-center gap-3">
@@ -693,7 +706,7 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
         )}
 
         {/* Printable Paper Area (Styled like standard A4 Sheet Portrait 21cm x 29.7cm) */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200 print-page flex justify-center">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200 print-page flex justify-center print:block print:overflow-visible print:bg-white">
           {/* Inject portrait print CSS for all official documents including sertifikat_magang */}
           <style>{`
             @media print {
@@ -704,7 +717,7 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
             }
           `}</style>
 
-          <div className="bg-white shadow-xl w-full p-6 sm:p-10 text-black font-arial text-[11pt] leading-normal border border-slate-300 print:border-none print:shadow-none print:p-0 relative max-w-[21cm] min-h-[29.7cm]">
+          <div className="bg-white shadow-xl w-full p-6 sm:p-10 text-black font-arial text-[11pt] leading-normal border border-slate-300 print:border-none print:shadow-none print:p-0 relative max-w-[21cm] min-h-[29.7cm] print:max-w-none print:min-h-0">
             {/* Kop Surat Resmi (Hanya untuk dokumen non-sertifikat) */}
             {documentType !== 'sertifikat_magang' && <OfficialKopSurat />}
 
@@ -877,8 +890,8 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p className="font-bold">Kepala Subbag Tata Usaha</p>
                       <p>Kantor Kemenag Kab. Lebak</p>
                       <div className="h-20"></div>
-                      <p className="font-bold underline uppercase">H. SUDIRMAN, S.AG., M.SI</p>
-                      <p className="text-[9pt]">NIP. 197405122000031002</p>
+                      <p className="font-bold underline uppercase">{headOfTu?.nama || '-'}</p>
+                      <p className="text-[9pt]">NIP. {headOfTu?.nip || '-'}</p>
                     </div>
                     <div>
                       <p>Rangkasbitung, {todayFormatted}</p>
@@ -886,10 +899,10 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p>Kantor Kemenag Kab. Lebak</p>
                       <div className="h-20"></div>
                       <p className="font-bold underline uppercase">
-                        {student.pembimbingKantor || 'DEDEN FIRDAUS, S.AG'}
+                        {student.pembimbingKantor || '-'}
                       </p>
                       <p className="text-[9pt]">
-                        NIP. {student.nipPembimbing || '197811202005011004'}
+                        NIP. {student.nipPembimbing || '-'}
                       </p>
                     </div>
                   </div>
@@ -1009,10 +1022,10 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p>Kantor Kemenag Kab. Lebak</p>
                       <div className="h-20"></div>
                       <p className="font-bold underline uppercase">
-                        {student.pembimbingKantor || 'DEDEN FIRDAUS, S.AG'}
+                        {student.pembimbingKantor || '-'}
                       </p>
                       <p className="text-[9pt]">
-                        NIP. {student.nipPembimbing || '197811202005011004'}
+                        NIP. {student.nipPembimbing || '-'}
                       </p>
                     </div>
                     <div>
@@ -1094,16 +1107,16 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p className="font-bold">Kepala Subbag Tata Usaha</p>
                       <p>Kantor Kemenag Kab. Lebak</p>
                       <div className="h-20"></div>
-                      <p className="font-bold underline uppercase">H. SUDIRMAN, S.AG., M.SI</p>
-                      <p className="text-[9pt]">NIP. 197405122000031002</p>
+                      <p className="font-bold underline uppercase">{headOfTu?.nama || '-'}</p>
+                      <p className="text-[9pt]">NIP. {headOfTu?.nip || '-'}</p>
                     </div>
                     <div>
                       <p>Rangkasbitung, {todayFormatted}</p>
                       <p className="font-bold">Pengelola Urusan Magang / Siswa,</p>
                       <p>Kantor Kemenag Kab. Lebak</p>
                       <div className="h-20"></div>
-                      <p className="font-bold underline uppercase">DEDEN FIRDAUS, S.AG</p>
-                      <p className="text-[9pt]">NIP. 197811202005011004</p>
+                      <p className="font-bold underline uppercase">{reportSigner?.nama || '-'}</p>
+                      <p className="text-[9pt]">NIP. {reportSigner?.nip || '-'}</p>
                     </div>
                   </div>
                 </div>
@@ -1239,10 +1252,10 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p>Kementerian Agama Kab. Lebak</p>
                       <div className="h-20"></div>
                       <p className="font-bold underline uppercase">
-                        {student.pembimbingKantor || 'DEDEN FIRDAUS, S.AG'}
+                        {student.pembimbingKantor || '-'}
                       </p>
                       <p className="text-[9pt]">
-                        NIP. {student.nipPembimbing || '197811202005011004'}
+                        NIP. {student.nipPembimbing || '-'}
                       </p>
                     </div>
 
@@ -1410,9 +1423,9 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                           <p className="font-bold text-[9.5pt]">Kepala Kantor,</p>
                           <div className="h-16 flex items-center justify-center"></div>
                           <p className="font-bold underline uppercase text-[10pt] text-slate-900">
-                            H. BADRUSSALAM, S.AG., M.SI.
+                            {headOfOffice?.nama || '-'}
                           </p>
-                          <p className="text-[8.5pt] font-mono text-slate-800">NIP. 197508142000031002</p>
+                          <p className="text-[8.5pt] font-mono text-slate-800">NIP. {headOfOffice?.nip || '-'}</p>
                         </div>
                       </div>
                     </div>
@@ -1594,10 +1607,10 @@ export const PrintOfficialModal: React.FC<PrintOfficialModalProps> = ({
                       <p className="font-bold">Kementerian Agama Kabupaten Lebak</p>
                       <div className="h-20"></div>
                       <p className="font-bold underline uppercase text-slate-900">
-                        {student.pembimbingKantor || 'DEDEN FIRDAUS, S.AG'}
+                        {student.pembimbingKantor || '-'}
                       </p>
                       <p className="text-[9pt] font-mono text-slate-800">
-                        NIP. {student.nipPembimbing || '197811202005011004'}
+                        NIP. {student.nipPembimbing || '-'}
                       </p>
                     </div>
                   </div>

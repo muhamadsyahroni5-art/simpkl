@@ -27,9 +27,9 @@ import {
   SubbagSeksiType,
   StudentStatus,
   Assessment,
-  SUPERVISOR_PRESETS,
   SupervisorOption
 } from '../../types';
+import { Pagination, usePagination } from '../../components/Pagination';
 
 interface AdminStudentsViewProps {
   currentUser: AppUser;
@@ -70,15 +70,24 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
     ? currentUser.seksi
     : SUBBAG_SEKSI_OPTIONS[0]) as SubbagSeksiType;
 
-  const defaultSupervisor = SUPERVISOR_PRESETS[defaultSeksi]?.[0] || {
-    nama: currentUser.nama || 'Dian Permana, S.Kom.',
-    nip: currentUser.nip || '199104192019031006',
-    jabatan: 'Pembimbing Instansi',
+  // Pembimbing selalu diambil dari akun user yang tersimpan di database.
+  // User pada seksi yang sama diprioritaskan sebelum user lintas seksi.
+  const supervisorsFor = (seksi: string): SupervisorOption[] => [
+    ...allUsers.filter((u) => u.seksi === seksi),
+    ...allUsers.filter((u) => u.seksi === 'Semua Subbag / Seksi' && u.role !== 'super_admin'),
+  ].map((u) => ({ nama: u.nama, nip: u.nip, jabatan: u.jabatan }));
+
+  const currentUserSupervisor: SupervisorOption = {
+    nama: currentUser.nama,
+    nip: currentUser.nip,
+    jabatan: currentUser.jabatan,
   };
+
+  const defaultSupervisor = supervisorsFor(defaultSeksi)[0] || currentUserSupervisor;
 
   // Form State
   const initialForm = {
-    photo: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&h=266&fit=crop&q=80',
+    photo: '',
     username: '',
     password: 'password123',
     nama: '',
@@ -144,36 +153,21 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
     return matchesSearch && matchesSeksi && matchesStatus && matchesAssessment;
   });
 
-  // Supervisors available for the selected tempatPenugasan
+  const { page, setPage, pageItems } = usePagination(
+    filteredStudents,
+    10,
+    `${searchQuery}|${selectedSeksiFilter}|${selectedStatusFilter}|${selectedAssessmentFilter}`
+  );
+
+  // Supervisors available for the selected tempatPenugasan (from database users)
   const availableSupervisors = useMemo(() => {
-    const preset = SUPERVISOR_PRESETS[formData.tempatPenugasan] || [];
-    // Also include any users assigned to this seksi
-    const matchingUsers: SupervisorOption[] = allUsers
-      .filter((u) => u.seksi === formData.tempatPenugasan)
-      .map((u) => ({
-        nama: u.nama,
-        nip: u.nip,
-        jabatan: u.jabatan,
-      }));
-
-    // Deduplicate by NIP
-    const combined = [...preset];
-    matchingUsers.forEach((u) => {
-      if (!combined.some((c) => c.nip === u.nip)) {
-        combined.push(u);
-      }
-    });
-
-    return combined;
-  }, [formData.tempatPenugasan, allUsers]);
+    const supervisors = supervisorsFor(formData.tempatPenugasan);
+    return supervisors.length > 0 ? supervisors : [currentUserSupervisor];
+  }, [formData.tempatPenugasan, allUsers, currentUser]);
 
   // When section changes, automatically update pembimbingKantor & nipPembimbing
   const handleSectionChange = (newSeksi: SubbagSeksiType) => {
-    const supervisors = SUPERVISOR_PRESETS[newSeksi] || [];
-    const firstSup = supervisors[0] || {
-      nama: currentUser.nama || 'Dian Permana, S.Kom.',
-      nip: currentUser.nip || '199104192019031006',
-    };
+    const firstSup = supervisorsFor(newSeksi)[0] || currentUserSupervisor;
 
     setFormData((prev) => ({
       ...prev,
@@ -194,7 +188,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
     setFormData({
       photo: student.photo,
       username: student.username,
-      password: student.password || 'password123',
+      password: '',
       nama: student.nama,
       nisn: student.nisn,
       tempatLahir: student.tempatLahir,
@@ -375,7 +369,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((std) => {
+                pageItems.map((std) => {
                   const stdAss = assessments.find(
                     (a) => a.studentId === std.id || a.nisn === std.nisn
                   );
@@ -469,6 +463,13 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalItems={filteredStudents.length}
+          pageSize={10}
+          onPageChange={setPage}
+          itemLabel="siswa"
+        />
       </div>
 
       {/* Modal Add / Edit Student */}
@@ -548,9 +549,10 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
                   <label className="block font-semibold text-slate-700 mb-1">Password Login *</label>
                   <input
                     type="text"
-                    required
+                    required={!editingStudent}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder={editingStudent ? 'Kosongkan jika tidak diubah' : ''}
                     className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
                   />
                 </div>
@@ -759,7 +761,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
                     </label>
                     <select
                       value={formData.tempatPenugasan}
-                      disabled={isRestricted && currentUser.seksi !== 'Semua Subbag / Seksi'}
+                      disabled={currentUser.role === 'opr_pembimbing'}
                       onChange={(e) => handleSectionChange(e.target.value as SubbagSeksiType)}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-medium focus:outline-emerald-600"
                     >
@@ -805,7 +807,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
                       required
                       value={formData.pembimbingKantor}
                       onChange={(e) => setFormData({ ...formData, pembimbingKantor: e.target.value })}
-                      placeholder="Contoh: DEDEN FIRDAUS, S.AG"
+                      placeholder="Nama pembimbing kantor"
                       className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-medium"
                     />
                   </div>
@@ -816,7 +818,7 @@ export const AdminStudentsView: React.FC<AdminStudentsViewProps> = ({
                       required
                       value={formData.nipPembimbing}
                       onChange={(e) => setFormData({ ...formData, nipPembimbing: e.target.value })}
-                      placeholder="Contoh: 197811202005011004"
+                      placeholder="NIP pembimbing kantor"
                       className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono bg-white font-medium"
                     />
                   </div>

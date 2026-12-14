@@ -1,32 +1,24 @@
 import React, { useState } from 'react';
 import {
-  Shield,
   User,
   Lock,
   ArrowRight,
   Eye,
   EyeOff,
   Building2,
-  Sparkles,
-  CheckCircle2,
   AlertCircle
 } from 'lucide-react';
-import { AppUser, Student, UserRole } from '../../types';
+import { AppUser, Student } from '../../types';
+import { api } from '../../utils/api';
 
 interface LoginViewProps {
-  allUsers: AppUser[];
-  allStudents: Student[];
   onLoginSuccess: (user: AppUser | (Student & { role: 'siswa' })) => void;
-  onOpenPhpExport: () => void;
   idleLogoutNotice?: string | null;
   onClearIdleNotice?: () => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  allUsers,
-  allStudents,
   onLoginSuccess,
-  onOpenPhpExport,
   idleLogoutNotice,
   onClearIdleNotice,
 }) => {
@@ -35,40 +27,28 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const doLogin = async (
+    type: 'admin' | 'siswa',
+    loginUsername: string,
+    loginPassword: string
+  ) => {
     setErrorMsg('');
-
-    if (loginType === 'siswa') {
-      const student = allStudents.find(
-        (s) => s.username.toLowerCase() === username.trim().toLowerCase()
-      );
-      if (student) {
-        onLoginSuccess({ ...student, role: 'siswa' });
-      } else {
-        setErrorMsg('Username atau Password Siswa tidak ditemukan! Silakan gunakan akun demo di bawah.');
-      }
-    } else {
-      const user = allUsers.find(
-        (u) => u.username.toLowerCase() === username.trim().toLowerCase()
-      );
-      if (user) {
-        onLoginSuccess(user);
-      } else {
-        setErrorMsg('Username atau Password Pegawai tidak ditemukan! Silakan gunakan akun demo di bawah.');
-      }
+    setIsSubmitting(true);
+    try {
+      const res = await api.login(loginUsername.trim(), loginPassword, type);
+      onLoginSuccess(res.user);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Login gagal.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleQuickLogin = (role: UserRole, targetId?: string) => {
-    if (role === 'siswa') {
-      const st = allStudents.find((s) => (targetId ? s.id === targetId : true)) || allStudents[0];
-      onLoginSuccess({ ...st, role: 'siswa' });
-    } else {
-      const u = allUsers.find((user) => (targetId ? user.id === targetId : user.role === role)) || allUsers[0];
-      onLoginSuccess(u);
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void doLogin(loginType, username, password);
   };
 
   return (
@@ -76,19 +56,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
       {/* Background soft glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-600/15 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Top Banner / XAMPP bundle link */}
+      {/* Top Banner */}
       <div className="max-w-5xl mx-auto w-full flex items-center justify-between text-xs py-2 shrink-0">
         <div className="flex items-center gap-2 text-emerald-300 font-medium">
           <Building2 className="w-4 h-4 text-emerald-400" />
           <span>Kantor Kementerian Agama Kabupaten Lebak</span>
         </div>
-        <button
-          onClick={onOpenPhpExport}
-          className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-        >
-          <span>Unduh Source Code PHP &amp; MySQL</span>
-          <span className="text-[10px] bg-amber-500/30 px-1 rounded">XAMPP</span>
-        </button>
       </div>
 
       {/* Idle Logout Notice Banner */}
@@ -149,8 +122,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   type="button"
                   onClick={() => {
                     setLoginType('admin');
-                    setUsername('superadmin');
-                    setPassword('password123');
+                    setUsername('');
+                    setPassword('');
                     setErrorMsg('');
                   }}
                   className={`py-2 text-center rounded-lg font-bold text-xs transition-all ${
@@ -165,8 +138,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   type="button"
                   onClick={() => {
                     setLoginType('siswa');
-                    setUsername('rizky');
-                    setPassword('password123');
+                    setUsername('');
+                    setPassword('');
                     setErrorMsg('');
                   }}
                   className={`py-2 text-center rounded-lg font-bold text-xs transition-all ${
@@ -199,7 +172,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder={loginType === 'admin' ? 'Contoh: superadmin / admin' : 'Contoh: rizky / nuraini'}
+                    placeholder="Masukkan akun"
                     className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:outline-emerald-600"
                   />
                 </div>
@@ -231,71 +204,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Masuk ke SIMAGANG</span>
+                <span>{isSubmitting ? 'Memeriksa database...' : 'Masuk ke SIMAGANG'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-
-            {/* Quick Demo Login Fast Switcher */}
-            <div className="pt-4 border-t border-slate-100 space-y-2">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">
-                Atau Masuk Cepat dengan Akun Demo (1-Click):
-              </p>
-
-              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('super_admin')}
-                  className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-left transition-colors"
-                >
-                  <span className="font-bold block">Super Admin</span>
-                  <span className="text-[10px] text-emerald-700 block truncate">H. Badrussalam (Kakankemenag)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('admin')}
-                  className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-left transition-colors"
-                >
-                  <span className="font-bold block">Admin TU</span>
-                  <span className="text-[10px] text-emerald-700 block truncate">Hj. Sudirah (Kasubbag TU)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('admin_seksi', 'usr-3')}
-                  className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-left transition-colors"
-                >
-                  <span className="font-bold block">Admin Seksi</span>
-                  <span className="text-[10px] text-blue-700 block truncate">Dian Permana (Pusdatin)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('opr_pembimbing', 'usr-4')}
-                  className="p-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-left transition-colors"
-                >
-                  <span className="font-bold block">Opr Pembimbing</span>
-                  <span className="text-[10px] text-purple-700 block truncate">Asep Saepullah (Penma)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('siswa', 'std-1')}
-                  className="col-span-2 p-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-left transition-colors flex items-center justify-between"
-                >
-                  <div>
-                    <span className="font-bold block">Siswa PKL: Muhammad Rizky</span>
-                    <span className="text-[10px] text-amber-800">SMKN 1 Rangkasbitung &bull; Subbag Pusdatin</span>
-                  </div>
-                  <span className="text-[10px] bg-amber-200/80 font-bold px-2 py-0.5 rounded text-amber-900">
-                    Siswa Demo &rarr;
-                  </span>
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       </div>

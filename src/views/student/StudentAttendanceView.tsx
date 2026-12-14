@@ -95,8 +95,8 @@ export const StudentAttendanceView: React.FC<StudentAttendanceViewProps> = ({
           setUserLat(lat);
           setUserLng(lng);
 
-          const officeLat = gpsConfig?.latitude ?? -6.36791;
-          const officeLng = gpsConfig?.longitude ?? 106.26853;
+          const officeLat = gpsConfig?.latitude ?? -6.359347;
+          const officeLng = gpsConfig?.longitude ?? 106.254574;
           const dist = calculateDistanceMeters(lat, lng, officeLat, officeLng);
           setDistanceMeters(dist);
           setGpsLoading(false);
@@ -116,8 +116,8 @@ export const StudentAttendanceView: React.FC<StudentAttendanceViewProps> = ({
   };
 
   const handleSimulateOfficeGps = () => {
-    setUserLat(gpsConfig?.latitude ?? -6.36791);
-    setUserLng(gpsConfig?.longitude ?? 106.26853);
+    setUserLat(gpsConfig?.latitude ?? -6.359347);
+    setUserLng(gpsConfig?.longitude ?? 106.254574);
     setDistanceMeters(0);
     setGpsErrorMsg(null);
     setSuccessMsg('Simulasi GPS berhasil diatur tepat di Kantor Kemenag Lebak (Jarak 0m). Silakan klik tombol Absen Masuk/Pulang.');
@@ -339,8 +339,8 @@ export const StudentAttendanceView: React.FC<StudentAttendanceViewProps> = ({
           {/* Map Preview */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
             <GpsMapPreview
-              centerLat={gpsConfig?.latitude ?? -6.36791}
-              centerLng={gpsConfig?.longitude ?? 106.26853}
+              centerLat={gpsConfig?.latitude ?? -6.359347}
+              centerLng={gpsConfig?.longitude ?? 106.254574}
               radiusMeters={gpsConfig?.radiusMeters ?? 100}
               officeName={gpsConfig?.officeName ?? 'Kantor Kemenag Kab. Lebak'}
               userLat={userLat}

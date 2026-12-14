@@ -138,8 +138,8 @@ CREATE TABLE IF NOT EXISTS \`settings_auto_logout\` (
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS \`settings_gps_location\` (
   \`id\` INT PRIMARY KEY DEFAULT 1,
-  \`latitude\` DECIMAL(10,8) NOT NULL DEFAULT -6.36791,
-  \`longitude\` DECIMAL(11,8) NOT NULL DEFAULT 106.26853,
+  \`latitude\` DECIMAL(10,8) NOT NULL DEFAULT -6.359347,
+  \`longitude\` DECIMAL(11,8) NOT NULL DEFAULT 106.254574,
   \`radius_meters\` INT NOT NULL DEFAULT 100,
   \`office_name\` VARCHAR(150) NOT NULL DEFAULT 'Kantor Kementerian Agama Kabupaten Lebak',
   \`office_address\` TEXT DEFAULT NULL,
@@ -158,7 +158,7 @@ VALUES (1, 15, 1)
 ON DUPLICATE KEY UPDATE \`id\`=\`id\`;
 
 INSERT INTO \`settings_gps_location\` (\`id\`, \`latitude\`, \`longitude\`, \`radius_meters\`, \`office_name\`, \`office_address\`, \`is_enabled\`)
-VALUES (1, -6.36791, 106.26853, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314', 1)
+VALUES (1, -6.359347, 106.254574, 100, 'Kantor Kementerian Agama Kabupaten Lebak', 'Jl. Siliwangi No. 2 Rangkasbitung, Kab. Lebak, Banten 42314', 1)
 ON DUPLICATE KEY UPDATE \`id\`=\`id\`;
 
 -- Default Users (Password default: 'password123' di-hash MD5)
@@ -332,11 +332,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </button>
                 </form>
 
-                <div class="pt-3 border-t border-slate-100 text-center text-[10px] text-slate-400">
-                    Akun Demo Default:<br>
-                    Admin: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">superadmin / password123</code><br>
-                    Siswa: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">rizky / password123</code>
-                </div>
+
             </div>
         </div>
     </div>

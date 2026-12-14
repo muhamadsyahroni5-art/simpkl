@@ -36,6 +36,7 @@ import {
   INITIAL_GPS_CONFIG
 } from '../../data/initialData';
 import { GpsMapPreview } from '../../components/GpsMapPreview';
+import { Pagination, usePagination } from '../../components/Pagination';
 import { calculateDistanceMeters, toDMSLatitude, toDMSLongitude } from '../../utils/gpsUtils';
 
 interface AdminSettingsViewProps {
@@ -73,6 +74,12 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
   const visibleUsers = isSuperOrAdmin
     ? users
     : users.filter((u) => u.id === currentUser.id);
+
+  const { page: userPage, setPage: setUserPage, pageItems: pagedUsers } = usePagination(
+    visibleUsers,
+    10,
+    isSuperOrAdmin
+  );
 
   // User form modal state
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -123,7 +130,7 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
       nama: u.nama,
       nip: u.nip,
       username: u.username,
-      password: u.password || 'password123',
+      password: '',
       jabatan: u.jabatan,
       seksi: u.seksi as SubbagSeksiType,
       role: u.role,
@@ -329,7 +336,7 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visibleUsers.map((u) => (
+                  {pagedUsers.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/80">
                       <td className="p-3">
                         <div className="font-bold text-slate-900">{u.nama}</div>
@@ -383,6 +390,13 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={userPage}
+              totalItems={visibleUsers.length}
+              pageSize={10}
+              onPageChange={setUserPage}
+              itemLabel="user"
+            />
           </div>
         </div>
       )}
@@ -644,7 +658,7 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                 {/* Latitude */}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Latitude / Lintang Kantor (Contoh: -6.36791): *
+                    Latitude / Lintang Kantor (Contoh: -6.359347): *
                   </label>
                   <input
                     type="number"
@@ -664,7 +678,7 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                 {/* Longitude */}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Longitude / Bujur Kantor (Contoh: 106.26853): *
+                    Longitude / Bujur Kantor (Contoh: 106.254574): *
                   </label>
                   <input
                     type="number"
@@ -912,9 +926,10 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
                   <label className="block font-semibold text-slate-700 mb-1">Password *</label>
                   <input
                     type="text"
-                    required
+                    required={!editingUser}
                     value={userFormData.password}
                     onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
+                    placeholder={editingUser ? 'Kosongkan jika tidak diubah' : ''}
                     className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
                   />
                 </div>
